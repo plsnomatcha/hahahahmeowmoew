@@ -276,7 +276,7 @@ f.onchange=()=>{
 };
 if(s.isle?.type==="user"||s.isle?.type==="record")s.isle=null;
 if(s.lastIsle?.type==="user")delete s.lastIsle;
-const snap=()=>({name:s.name,photo:s.photo,color:s.color,status:s.status??"Active now"});
+const snap=()=>({name:s.name,photo:s.photo,color:s.color,status:s.status??"Active now",theme:s.theme||"default",msgs:s.msgs});
 const face=u=>{const a=el("span","uav");a.style.backgroundColor=u.color;a.style.backgroundImage=`url("${u.photo||UNKNOWN}")`;return a};
 function usersHead(title){
   const c=open("");c.textContent="";c.classList.add("users");
@@ -297,17 +297,17 @@ function usersSheet(editing){
     const r=el("div","urow"),info=el("span","uinfo"),text=el("span");
     text.append(el("b","",u.name),el("small","",u.status||"Contact"));info.appendChild(text);
     if(i===s.uid)info.insertAdjacentHTML("beforeend",line('<path d="m4 12 5 5L20 6"/>'));
-    const b=btn("upick","",null,()=>{s.uid=i;Object.assign(s,u);save();close();render()});b.append(portrait(u),info);
+    const b=btn("upick","",null,()=>{s.uid=i;Object.assign(s,u,{msgs:u.msgs||[],theme:u.theme||"default"});if(typeof setReply==="function")setReply(null);save();close();render();$("chat").scrollTop=1e9});b.append(portrait(u),info);
     if(editing&&i!==s.uid)r.appendChild(btn("udel","−","Remove "+u.name,()=>{s.users.splice(i,1);if(i<s.uid)s.uid--;save();usersSheet(true)}));
     r.appendChild(b);list.appendChild(r);
   });
-  c.append(list,el("p","unote","Tap a contact to show them in this chat."));
+  c.append(list,el("p","unote","Tap a contact to open their chat."));
 }
 function addUser(){
   const [c,h]=usersHead("New Contact");let photo="";
   const n=el("input");n.type="text";n.maxLength=30;n.placeholder="Name";n.setAttribute("aria-label","Name");
   const done=btn("ulink end","Done",null,()=>{const name=n.value.trim();if(!name)return;
-    s.users.push({name,photo,color:"#ccd0d9",status:"Active now"});save();usersSheet()});
+    s.users.push({name,photo,color:"#ccd0d9",status:"Active now",theme:"default",msgs:[]});save();usersSheet()});
   done.disabled=true;n.oninput=()=>done.disabled=!n.value.trim();
   n.onkeydown=e=>{if(e.key==="Enter")done.click()};
   h.append(btn("ulink","Cancel",null,()=>usersSheet()),done);
