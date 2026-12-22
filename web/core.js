@@ -233,13 +233,15 @@ const tint=(c,h)=>`<span style="display:flex;gap:5px;align-items:center;color:${
 let leaving;
 function fit(){
   const sys=document.querySelector(".sys"),p=$("phone").getBoundingClientRect();
-  const w=Math.max(140,Math.min(174,p.width-200)),edge=p.left+p.width/2+w/2+8,left=sys.getBoundingClientRect().left;
+  const w=Math.max(140,Math.min(174,p.width-200)),edge=p.left+p.width/2+(s.rec?92:w/2+8),left=sys.getBoundingClientRect().left;
   [...sys.children].forEach(c=>{const x=c.getBoundingClientRect(),o=c.classList.contains("gone")?12:0;
     c.classList.toggle("gone",!!(s.isle&&s.isle.type)&&Math.max(left,x.left-o+(c.id?0:10))<edge)});
 }
 addEventListener("resize",fit);
 function draw(){
   const k=s.isle&&s.isle.type;
+  $("phone").classList.toggle("split",!!(k&&s.rec));
+  play();
   fit();
   clearTimeout(leaving);
   if(!k){if(isle.classList.contains("on")){isle.classList.add("off");leaving=setTimeout(()=>{isle.classList.remove("on","off");isle.innerHTML=""},380)}return}
@@ -260,9 +262,52 @@ function tick(){
   if(p){const b=window.batNow||s.bat||70;p.textContent=b+"%";p.parentNode.style.color=b<=20?"#ff3b30":b<=50?"#ffcc00":"#fff"}
 }
 setInterval(tick,500);
-const start=type=>{const was=s.isle?.type;s.isle=type?{type,since:Date.now()}:null;save();close();draw();
-  if(was==="record"&&type!=="record")window.recorder.stop();
-  if(type==="record"&&!window.recorder.start()){s.isle=null;save();draw()}};
+const start=type=>{
+  const was=s.isle?.type,recording=was==="record"||!!s.rec,now=Date.now();
+  if(type==="record"&&was&&was!=="record"){
+    if(!s.rec){s.rec={since:now};if(!window.recorder.start())s.rec=null}
+  }else if(type&&type!=="record"&&recording){
+    s.rec=s.rec||{since:s.isle.since};s.isle={type,since:now};
+  }else if(!type&&s.rec){
+    s.isle={type:"record",since:s.rec.since};s.rec=null;
+  }else{
+    s.isle=type?{type,since:now}:null;
+    if(was==="record"&&type!=="record")window.recorder.stop();
+    if(type==="record"&&was!=="record"&&!window.recorder.start())s.isle=null;
+  }
+  save();close();draw();
+};
+const isle2=el("button");isle2.id="isle2";isle2.type="button";isle2.setAttribute("aria-label","Stop recording");isle2.innerHTML='<span class="dot"></span>';$("phone").appendChild(isle2);
+isle2.onclick=()=>{s.rec=null;window.recorder.stop();save();draw()};
+let ac,dest,song,node,offset=0,began=0;
+const audio=()=>{if(!ac){ac=new AudioContext();dest=ac.createMediaStreamDestination()}if(ac.state==="suspended")ac.resume().catch(()=>{});return ac};
+function play(){
+  const want=s.isle?.type==="music"&&song&&!document.hidden;
+  if(want&&!node){node=ac.createBufferSource();node.buffer=song;node.loop=true;node.connect(ac.destination);node.connect(dest);began=ac.currentTime-offset;node.start(0,offset%song.duration)}
+  else if(!want&&node){offset=ac.currentTime-began;node.stop();node=null}
+}
+async function useSong(blob){
+  const data=await audio().decodeAudioData(await blob.arrayBuffer());
+  if(node){node.stop();node=null}
+  song=data;offset=0;play();
+}
+const songDB=(mode,run)=>new Promise((ok,no)=>{const q=indexedDB.open("glassmsgr-media",1);
+  q.onupgradeneeded=()=>q.result.createObjectStore("m");q.onerror=()=>no(q.error);
+  q.onsuccess=()=>{const t=q.result.transaction("m",mode),r=run(t.objectStore("m"));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)}});
+window.songTrack=()=>{if(!song)return null;audio();return dest.stream.getAudioTracks()[0].clone()};
+addEventListener("pointerdown",()=>{if(ac)audio()},true);
+document.addEventListener("visibilitychange",play);
+addEventListener("load",()=>songDB("readonly",o=>o.get("song")).then(b=>b&&useSong(b)).catch(()=>{}));
+const pickSong=el("input");pickSong.type="file";pickSong.accept="audio/*";pickSong.hidden=true;$("phone").appendChild(pickSong);
+pickSong.onchange=()=>{
+  const file=pickSong.files[0];if(!file)return;pickSong.value="";
+  useSong(file).then(()=>songDB("readwrite",o=>o.put(file,"song"))).catch(()=>alert("Couldn't use that song."));
+  close();
+};
+function askSong(){
+  const c=open("Add the song");
+  row(c,["Not now",close],["Choose song",()=>pickSong.click(),"main"]);
+}
 const f=el("input");f.type="file";f.accept="image/*";f.hidden=true;$("phone").appendChild(f);
 f.onchange=()=>{
   const file=f.files[0];if(!file)return;
@@ -270,11 +315,12 @@ f.onchange=()=>{
   img.onload=()=>{
     const cv=el("canvas");cv.width=cv.height=120;const m=Math.min(img.width,img.height);
     cv.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,120,120);
-    s.art=cv.toDataURL("image/jpeg",.85);URL.revokeObjectURL(url);f.value="";start("music");readColor();
+    s.art=cv.toDataURL("image/jpeg",.85);URL.revokeObjectURL(url);f.value="";start("music");readColor();askSong();
   };
   img.src=url;
 };
 if(s.isle?.type==="user"||s.isle?.type==="record")s.isle=null;
+s.rec=null;
 if(s.lastIsle?.type==="user")delete s.lastIsle;
 const snap=()=>({name:s.name,photo:s.photo,color:s.color,status:s.status??"Active now",theme:s.theme||"default",msgs:s.msgs});
 const face=u=>{const a=el("span","uav");a.style.backgroundColor=u.color;a.style.backgroundImage=`url("${u.photo||UNKNOWN}")`;return a};
@@ -329,7 +375,7 @@ open=t=>{$("card").classList.remove("users");return baseOpen(t)};
 const pick=el("div");pick.id="pick";$("phone").appendChild(pick);
 const hide=()=>pick.classList.remove("open");
 const line=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-[["Music","#ff375f",line('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),()=>{start("music");if(!s.art)f.click()}],
+[["Music","#ff375f",line('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),()=>{start("music");if(!s.art)f.click();else if(!song)askSong()}],
 ["Charging","#30d158",ico.bolt,()=>start("charging")],
 ["Call","#30d158",ico.phone,()=>start("call")],
 ["Video call","#0a84ff",ico.video,()=>start("video")],
