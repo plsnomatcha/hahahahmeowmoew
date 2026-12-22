@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<script>if(navigator.standalone||matchMedia("(display-mode:standalone),(display-mode:fullscreen)").matches)document.documentElement.classList.add("app")</script>
+<script>if(!window.Android&&(navigator.standalone||matchMedia("(display-mode:standalone),(display-mode:fullscreen)").matches))document.documentElement.classList.add("app")</script>
 <div id="phone">
   <div id="chat"></div>
   <div id="top">
