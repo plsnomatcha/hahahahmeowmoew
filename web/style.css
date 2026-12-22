@@ -441,3 +441,10 @@ img.inl+img.inl{margin-left:1px}
 #phone.split #island{width:130px;min-width:130px;left:calc(50% - 20px)}
 @keyframes detach{from{transform:translateX(-30px) scale(.6)}}
 #phone.split #island,#phone.split #isle2{box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+#isle2{left:calc(50% - 87px)}
+#phone.split #island{width:120px;min-width:120px;left:calc(50% + 14px)}
+@keyframes detach{from{transform:translateX(30px) scale(.6)}}
+#island.paused .eq i{height:4px!important}
+#island .dot.idle{animation:none}
+#island .uav{width:24px;height:24px;flex:none;border-radius:50%;background-size:cover}
+#island .iname{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-left:8px;flex:1;text-align:right}
