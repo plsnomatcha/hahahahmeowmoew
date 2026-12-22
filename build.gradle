@@ -1,0 +1,20 @@
+plugins { id "com.android.application" version "8.7.3" }
+
+android {
+    namespace "com.meow.chat"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.meow.chat"
+        minSdk 29
+        targetSdk 35
+        versionCode 2
+        versionName "1.1"
+    }
+    sourceSets {
+        main {
+            manifest.srcFile "android/AndroidManifest.xml"
+            java.srcDirs = ["android"]
+            assets.srcDirs = ["web"]
+        }
+    }
+}
