@@ -436,3 +436,8 @@ img.inl+img.inl{margin-left:1px}
 :root{color-scheme:dark}
 #phone.kbm #kb{z-index:99}
 #kb .foot>span{width:40px}
+#isle2{display:none;position:absolute;top:6px;left:calc(50% + 51px);width:35px;height:35px;padding:0;border:0;border-radius:50%;background:#000;z-index:10;place-items:center;cursor:pointer}
+#phone.split #isle2{display:grid;animation:detach .45s cubic-bezier(.3,1.4,.5,1)}
+#phone.split #island{width:130px;min-width:130px;left:calc(50% - 20px)}
+@keyframes detach{from{transform:translateX(-30px) scale(.6)}}
+#phone.split #island,#phone.split #isle2{box-shadow:0 0 0 1px rgba(255,255,255,.16)}
