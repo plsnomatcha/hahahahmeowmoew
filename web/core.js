@@ -231,65 +231,59 @@ function readColor(){
 readColor();
 const tint=(c,h)=>`<span style="display:flex;gap:5px;align-items:center;color:${c}">${h}</span>`;
 let leaving;
+const ORDER=["record","music","call","video","users"];
+const shown=()=>s.view||(s.rec?"record":null);
 function fit(){
-  const sys=document.querySelector(".sys"),p=$("phone").getBoundingClientRect();
-  const w=Math.max(140,Math.min(174,p.width-200)),edge=p.left+p.width/2+(s.rec?92:w/2+8),left=sys.getBoundingClientRect().left;
+  const sys=document.querySelector(".sys"),p=$("phone").getBoundingClientRect(),split=s.rec&&shown()!=="record";
+  const w=Math.max(140,Math.min(174,p.width-200)),edge=p.left+p.width/2+(split?82:w/2+8),left=sys.getBoundingClientRect().left;
   [...sys.children].forEach(c=>{const x=c.getBoundingClientRect(),o=c.classList.contains("gone")?12:0;
-    c.classList.toggle("gone",!!(s.isle&&s.isle.type)&&Math.max(left,x.left-o+(c.id?0:10))<edge)});
+    c.classList.toggle("gone",!!shown()&&Math.max(left,x.left-o+(c.id?0:10))<edge)});
 }
 addEventListener("resize",fit);
 function draw(){
-  const k=s.isle&&s.isle.type;
-  $("phone").classList.toggle("split",!!(k&&s.rec));
-  play();
-  fit();
+  const k=shown();
+  $("phone").classList.toggle("split",!!(s.rec&&k!=="record"));
+  play();fit();
   clearTimeout(leaving);
   if(!k){if(isle.classList.contains("on")){isle.classList.add("off");leaving=setTimeout(()=>{isle.classList.remove("on","off");isle.innerHTML=""},380)}return}
   isle.classList.remove("off");isle.classList.add("on");
+  isle.classList.toggle("paused",k==="music"&&!(s.playing&&song));
   const t='<span class="t"></span>';
   isle.innerHTML={
     music:(s.art?`<img alt="Album" src="${s.art}">`:'<span class="noart"></span>')+eq(artColor),
-    charging:tint("#30d158",ico.bolt)+tint("#fff",'<span class="pct"></span>'),
     call:tint("#30d158",ico.phone+t)+eq("#30d158"),
     video:tint("#30d158",ico.video)+eq("#30d158"),
-    record:'<span class="dot"></span>'+tint("#ff453a",t)
+    record:s.rec?'<span class="dot"></span>'+tint("#ff453a",t):'<span class="dot idle"></span>'+tint("#ff453a","Record"),
+    users:'<span class="iname"></span>'
   }[k]||"";
+  if(k==="users"){isle.prepend(face(snap()));isle.querySelector(".iname").textContent=s.name}
   tick();
 }
 function tick(){
-  const t=isle.querySelector(".t"),p=isle.querySelector(".pct");
-  if(t&&s.isle)t.textContent=time();
-  if(p){const b=window.batNow||s.bat||70;p.textContent=b+"%";p.parentNode.style.color=b<=20?"#ff3b30":b<=50?"#ffcc00":"#fff"}
+  const t=isle.querySelector(".t"),since=shown()==="record"?s.rec?.since:s.since;
+  if(t&&since){const n=Math.floor((Date.now()-since)/1000);t.textContent=Math.floor(n/60)+":"+String(n%60).padStart(2,"0")}
 }
 setInterval(tick,500);
-const start=type=>{
-  const was=s.isle?.type,recording=was==="record"||!!s.rec,now=Date.now();
-  if(type==="record"&&was&&was!=="record"){
-    if(!s.rec){s.rec={since:now};if(!window.recorder.start())s.rec=null}
-  }else if(type&&type!=="record"&&recording){
-    s.rec=s.rec||{since:s.isle.since};s.isle={type,since:now};
-  }else if(!type&&s.rec){
-    s.isle={type:"record",since:s.rec.since};s.rec=null;
-  }else{
-    s.isle=type?{type,since:now}:null;
-    if(was==="record"&&type!=="record")window.recorder.stop();
-    if(type==="record"&&was!=="record"&&!window.recorder.start())s.isle=null;
-  }
-  save();close();draw();
-};
+const show=v=>{if(v!==s.view)s.since=Date.now();s.view=v;save();close();draw()};
+const step=d=>{const k=shown();if(!k)return;const v=ORDER[ORDER.indexOf(k)+d];if(v)show(v)};
+function record(){
+  if(s.rec){s.rec=null;window.recorder.stop();s.view="record"}
+  else{s.rec={since:Date.now()};if(!window.recorder.start())s.rec=null}
+  save();draw();
+}
 const isle2=el("button");isle2.id="isle2";isle2.type="button";isle2.setAttribute("aria-label","Stop recording");isle2.innerHTML='<span class="dot"></span>';$("phone").appendChild(isle2);
-isle2.onclick=()=>{s.rec=null;window.recorder.stop();save();draw()};
+isle2.onclick=()=>{const v=s.view;record();s.view=v;save();draw()};
 let ac,dest,song,node,offset=0,began=0;
 const audio=()=>{if(!ac){ac=new AudioContext();dest=ac.createMediaStreamDestination()}if(ac.state==="suspended")ac.resume().catch(()=>{});return ac};
 function play(){
-  const want=s.isle?.type==="music"&&song&&!document.hidden;
+  const want=s.playing&&song&&!document.hidden;
   if(want&&!node){node=ac.createBufferSource();node.buffer=song;node.loop=true;node.connect(ac.destination);node.connect(dest);began=ac.currentTime-offset;node.start(0,offset%song.duration)}
   else if(!want&&node){offset=ac.currentTime-began;node.stop();node=null}
 }
 async function useSong(blob){
   const data=await audio().decodeAudioData(await blob.arrayBuffer());
   if(node){node.stop();node=null}
-  song=data;offset=0;play();
+  song=data;offset=0;play();draw();
 }
 const songDB=(mode,run)=>new Promise((ok,no)=>{const q=indexedDB.open("glassmsgr-media",1);
   q.onupgradeneeded=()=>q.result.createObjectStore("m");q.onerror=()=>no(q.error);
@@ -301,7 +295,7 @@ addEventListener("load",()=>songDB("readonly",o=>o.get("song")).then(b=>b&&useSo
 const pickSong=el("input");pickSong.type="file";pickSong.accept="audio/*";pickSong.hidden=true;$("phone").appendChild(pickSong);
 pickSong.onchange=()=>{
   const file=pickSong.files[0];if(!file)return;pickSong.value="";
-  useSong(file).then(()=>songDB("readwrite",o=>o.put(file,"song"))).catch(()=>alert("Couldn't use that song."));
+  s.playing=true;save();useSong(file).then(()=>songDB("readwrite",o=>o.put(file,"song"))).catch(()=>alert("Couldn't use that song."));
   close();
 };
 function askSong(){
@@ -315,13 +309,11 @@ f.onchange=()=>{
   img.onload=()=>{
     const cv=el("canvas");cv.width=cv.height=120;const m=Math.min(img.width,img.height);
     cv.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,120,120);
-    s.art=cv.toDataURL("image/jpeg",.85);URL.revokeObjectURL(url);f.value="";start("music");readColor();askSong();
+    s.art=cv.toDataURL("image/jpeg",.85);URL.revokeObjectURL(url);f.value="";show("music");readColor();askSong();
   };
   img.src=url;
 };
-if(s.isle?.type==="user"||s.isle?.type==="record")s.isle=null;
-s.rec=null;
-if(s.lastIsle?.type==="user")delete s.lastIsle;
+delete s.isle;delete s.lastIsle;s.rec=null;if(!ORDER.includes(s.view))s.view=null;
 const snap=()=>({name:s.name,photo:s.photo,color:s.color,status:s.status??"Active now",theme:s.theme||"default",msgs:s.msgs});
 const face=u=>{const a=el("span","uav");a.style.backgroundColor=u.color;a.style.backgroundImage=`url("${u.photo||UNKNOWN}")`;return a};
 function usersHead(title){
@@ -372,30 +364,30 @@ function addUser(){
 }
 const baseOpen=open;
 open=t=>{$("card").classList.remove("users");return baseOpen(t)};
-const pick=el("div");pick.id="pick";$("phone").appendChild(pick);
-const hide=()=>pick.classList.remove("open");
 const line=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-[["Music","#ff375f",line('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),()=>{start("music");if(!s.art)f.click();else if(!song)askSong()}],
-["Charging","#30d158",ico.bolt,()=>start("charging")],
-["Call","#30d158",ico.phone,()=>start("call")],
-["Video call","#0a84ff",ico.video,()=>start("video")],
-["Screen recording","#ff453a",line('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>'),()=>start("record")],
-["User","#8e8e93",line('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7"/>'),()=>usersSheet()]
-].forEach(([label,color,svg,fn])=>{const b=el("button");b.innerHTML=svg;b.style.color=color;b.setAttribute("aria-label",label);b.onclick=()=>{hide();fn()};pick.appendChild(b)});
-pick.onclick=e=>{if(e.target===pick)hide()};
-const menu=()=>pick.classList.add("open");
-let y=null,swiped=false;
-[top_,isle,pick].forEach(n=>n.addEventListener("pointerdown",e=>{y=e.clientY;swiped=false}));
+let from=null,swiped=false;
+[top_,isle].forEach(n=>n.addEventListener("pointerdown",e=>{from={x:e.clientX,y:e.clientY,isle:n===isle};swiped=false}));
 isle.style.touchAction=top_.style.touchAction="none";
 addEventListener("pointerup",e=>{
-  if(y!==null&&e.clientY-y>35){swiped=true;
-    if(pick.classList.contains("open"))hide();else if(s.isle){if(s.isle.type!=="record")s.lastIsle=s.isle;start(null)}else menu()}
-  else if(y!==null&&y-e.clientY>15){swiped=true;hide();
-    if(!s.isle&&s.lastIsle){s.isle=s.lastIsle;save();draw()}}
-  y=null});
-addEventListener("pointercancel",()=>y=null);
-[top_,isle,pick].forEach(n=>n.addEventListener("click",e=>{if(swiped){swiped=false;e.stopPropagation();e.preventDefault()}},true));
-isle.onclick=e=>{if(s.isle?.type==="record")start(null);else if(e.target.closest("img,.noart"))f.click();else menu()};
-isle.onkeydown=e=>{if(e.key==="Enter"){if(s.isle?.type==="record")start(null);else menu()}};
+  if(!from)return;
+  const dx=e.clientX-from.x,dy=e.clientY-from.y,onIsle=from.isle;from=null;
+  if(onIsle&&Math.abs(dx)>25&&Math.abs(dx)>Math.abs(dy)){swiped=true;step(dx<0?1:-1)}
+  else if(dy>30){swiped=true;if(!s.view)show("music")}
+  else if(dy<-15){swiped=true;show(null)}
+});
+addEventListener("pointercancel",()=>from=null);
+[top_,isle].forEach(n=>n.addEventListener("click",e=>{if(swiped){swiped=false;e.stopPropagation();e.preventDefault()}},true));
+function tap(e){
+  const k=shown();
+  if(k==="record")record();
+  else if(k==="users")usersSheet();
+  else if(k==="music"){
+    if(!s.art||e?.target.closest("img,.noart"))f.click();
+    else if(!song)askSong();
+    else{s.playing=!s.playing;save();draw()}
+  }
+}
+isle.onclick=tap;
+isle.onkeydown=e=>{if(e.key==="Enter")tap();else if(e.key==="ArrowLeft")step(-1);else if(e.key==="ArrowRight")step(1)};
 draw();
 })();
