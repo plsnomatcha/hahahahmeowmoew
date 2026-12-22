@@ -180,7 +180,7 @@ return{
     K=Math.min(2,Math.max(1,1080/r.width));
     cv.width=Math.round(r.width*K/2)*2;cv.height=Math.round(r.height*K/2)*2;ctx=cv.getContext("2d");
     last=0;cost=0;frame(performance.now());
-    const type=["video/mp4;codecs=avc1.640033","video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+    const type=(window.Android?["video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm","video/mp4"]:["video/mp4;codecs=avc1.640033","video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"]).find(t=>MediaRecorder.isTypeSupported(t));
     const stream=cv.captureStream(60),chunks=[];
     rec=new MediaRecorder(stream,{...(type&&{mimeType:type}),videoBitsPerSecond:10e6});
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
