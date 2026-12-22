@@ -125,7 +125,7 @@ function open(e){
 function close(){phone.classList.remove("kb");target=field;lift()}
 const quiet=n=>n.matches?.(EDIT)&&n.setAttribute("inputmode","none");
 new MutationObserver(l=>l.forEach(m=>{quiet(m.target);m.addedNodes.forEach(n=>{if(n.nodeType===1){quiet(n);n.querySelectorAll(EDIT).forEach(quiet)}})})).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["contenteditable","type"]});
-document.addEventListener("focusin",e=>{if(e.target!==field&&e.target.matches(EDIT)){quiet(e.target);open(e)}});
+document.addEventListener("focusin",e=>{const t=e.target;if(t!==field&&t.matches(EDIT)){quiet(t);setTimeout(()=>{if(document.activeElement===t)open({target:t})},120)}});
 const gone=()=>setTimeout(()=>{if(target!==field&&(!target.isConnected||document.activeElement!==target))close()},60);
 document.addEventListener("focusout",gone);
 document.addEventListener("click",gone);
